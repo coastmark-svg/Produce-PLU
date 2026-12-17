@@ -1,0 +1,19 @@
+{
+  "name": "Produce PLU Lookup",
+  "short_name": "PLU Lookup",
+  "description": "Offline-ready fruit and vegetable PLU code lookup app for grocery store employees.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#15803d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

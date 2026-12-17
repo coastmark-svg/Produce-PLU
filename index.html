@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#15803d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Offline-ready Produce PLU Lookup app for grocery store cashiers and clerks." />
+  <title>Produce PLU Lookup</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --primary: #15803d;
+      --primary-dark: #166534;
+      --primary-light: #dcfce7;
+      --organic: #047857;
+      --organic-bg: #d1fae5;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Header */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: calc(12px + var(--safe-top)) 14px 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-wrap h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .badge-offline {
+      font-size: 0.65rem;
+      background: rgba(255,255,255,0.2);
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* Organic +9 Toggle */
+    .organic-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0,0,0,0.22);
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.25);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #fff;
+      transition: background 0.15s;
+    }
+
+    .organic-toggle.active {
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      border-color: #fff;
+    }
+
+    .toggle-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.45);
+      display: inline-block;
+      transition: background 0.15s;
+    }
+
+    .organic-toggle.active .toggle-dot {
+      background: var(--primary);
+    }
+
+    /* Search Bar */
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 38px 10px 36px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--muted);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clear-btn.visible {
+      display: flex;
+    }
+
+    /* Grouped Letter Tabs - Designed to fit 100% width on narrow Android screens */
+    .letter-tabs {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .letter-tab {
+      border: none;
+      background: transparent;
+      padding: 10px 2px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      text-align: center;
+      transition: all 0.12s;
+    }
+
+    .letter-tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #f0fdf4;
+    }
+
+    /* Category Pills & Count */
+    .sub-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .cat-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .cat-pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .cat-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .count-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Install Banner (Android Chrome PWA) */
+    #installBanner {
+      display: none;
+      background: #fefce8;
+      border-bottom: 1px solid #fef08a;
+      padding: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #854d0e;
+      flex-shrink: 0;
+    }
+
+    #installBanner button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    /* Scrollable List */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 12px calc(16px + var(--safe-bottom));
+    }
+
+    .produce-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.12s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .item-card:active {
+      transform: scale(0.985);
+      border-color: var(--primary);
+    }
+
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .tag {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+
+    .tag-fruit { background: #ffedd5; color: #c2410c; }
+    .tag-veg { background: #dcfce7; color: #15803d; }
+    .tag-herb { background: #e0e7ff; color: #4338ca; }
+
+    .plu-badge {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.2rem;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 8px;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+      border: 1px solid #bbf7d0;
+    }
+
+    .plu-badge.organic-mode {
+      background: var(--organic-bg);
+      color: #065f46;
+      border-color: #6ee7b7;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+    }
+
+    .empty-state p {
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    .reset-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Register Zoom Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25);
+    }
+
+    .modal-cat {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .modal-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin: 4px 0 2px;
+    }
+
+    .modal-variety {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .modal-plu-box {
+      background: #f0fdf4;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 18px 12px;
+      margin-bottom: 16px;
+    }
+
+    .modal-plu-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--primary-dark);
+      margin-bottom: 4px;
+    }
+
+    .modal-plu-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 3.4rem;
+      font-weight: 900;
+      color: var(--primary-dark);
+      letter-spacing: 0.06em;
+      line-height: 1.1;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-copy, .btn-close {
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-copy {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-close {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="top-bar">
+      <div class="title-wrap">
+        <h1>Produce PLU</h1>
+        <span class="badge-offline" id="offlineBadge">Offline Ready</span>
+      </div>
+      <button class="organic-toggle" id="organicToggle" type="button" aria-pressed="false">
+        <span class="toggle-dot"></span>
+        <span>Organic +9</span>
+      </button>
+    </div>
+    <div class="search-box">
+      <span class="search-icon">&#128269;</span>
+      <input type="search" id="searchInput" placeholder="Search produce or PLU (e.g. 4011, Gala)..." autocomplete="off" />
+      <button class="clear-btn" id="clearSearch" type="button" aria-label="Clear search">&times;</button>
+    </div>
+  </header>
+
+  <div id="installBanner">
+    <span>Install on Android home screen for 1-tap offline access</span>
+    <button id="installBtn" type="button">Install</button>
+  </div>
+
+  <nav class="letter-tabs" id="letterTabs" aria-label="Alphabetical Groups">
+    <button class="letter-tab active" data-group="ALL">All</button>
+    <button class="letter-tab" data-group="A-C">A-C</button>
+    <button class="letter-tab" data-group="D-G">D-G</button>
+    <button class="letter-tab" data-group="H-L">H-L</button>
+    <button class="letter-tab" data-group="M-P">M-P</button>
+    <button class="letter-tab" data-group="Q-S">Q-S</button>
+    <button class="letter-tab" data-group="T-Z">T-Z</button>
+  </nav>
+
+  <div class="sub-bar">
+    <div class="cat-pills" id="catPills">
+      <button class="cat-pill active" data-cat="all">All</button>
+      <button class="cat-pill" data-cat="fruit">Fruit</button>
+      <button class="cat-pill" data-cat="veg">Veg</button>
+      <button class="cat-pill" data-cat="herb">Herb</button>
+    </div>
+    <span class="count-label" id="countLabel">0 items</span>
+  </div>
+
+  <main>
+    <div class="produce-list" id="produceList"></div>
+  </main>
+
+  <!-- Large Register View Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-cat" id="modalCat">FRUIT</div>
+      <div class="modal-title" id="modalTitle">Banana</div>
+      <div class="modal-variety" id="modalVariety">Yellow / Standard</div>
+      <div class="modal-plu-box">
+        <div class="modal-plu-label" id="modalPluType">Conventional PLU</div>
+        <div class="modal-plu-code" id="modalPluCode">4011</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-copy" id="copyPluBtn" type="button">Copy PLU</button>
+        <button class="btn-close" id="closeModalBtn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PRODUCE_DATA = [
+      // A
+      { name: "Apple, Fuji", variety: "Large", cat: "fruit", plu: "4131" },
+      { name: "Apple, Fuji", variety: "Small", cat: "fruit", plu: "4129" },
+      { name: "Apple, Gala", variety: "Large", cat: "fruit", plu: "4135" },
+      { name: "Apple, Gala", variety: "Small", cat: "fruit", plu: "4133" },
+      { name: "Apple, Golden Delicious", variety: "Large", cat: "fruit", plu: "4020" },
+      { name: "Apple, Granny Smith", variety: "Large", cat: "fruit", plu: "4017" },
+      { name: "Apple, Honeycrisp", variety: "All Sizes", cat: "fruit", plu: "3283" },
+      { name: "Apple, McIntosh", variety: "All Sizes", cat: "fruit", plu: "4019" },
+      { name: "Apple, Pink Lady", variety: "Cripps Pink", cat: "fruit", plu: "4128" },
+      { name: "Apple, Red Delicious", variety: "Large", cat: "fruit", plu: "4016" },
+      { name: "Apricot", variety: "Regular", cat: "fruit", plu: "4218" },
+      { name: "Artichoke", variety: "Large Green", cat: "veg", plu: "4084" },
+      { name: "Arugula", variety: "Bunch", cat: "herb", plu: "4884" },
+      { name: "Asparagus", variety: "Green Standard", cat: "veg", plu: "4080" },
+      { name: "Avocado, Hass", variety: "Large", cat: "fruit", plu: "4225" },
+      { name: "Avocado, Hass", variety: "Small", cat: "fruit", plu: "4046" },
+      // B
+      { name: "Banana", variety: "Yellow Standard", cat: "fruit", plu: "4011" },
+      { name: "Banana, Red", variety: "Specialty", cat: "fruit", plu: "4236" },
+      { name: "Basil", variety: "Sweet Bunch", cat: "herb", plu: "4885" },
+      { name: "Beans, Green", variety: "String / Snap", cat: "veg", plu: "4066" },
+      { name: "Beets", variety: "Red Bunch", cat: "veg", plu: "4539" },
+      { name: "Blackberries", variety: "6 oz / Pint", cat: "fruit", plu: "4239" },
+      { name: "Blueberries", variety: "Pint / Clamshell", cat: "fruit", plu: "4240" },
+      { name: "Bok Choy", variety: "Standard", cat: "veg", plu: "4545" },
+      { name: "Broccoli", variety: "Bunch", cat: "veg", plu: "4060" },
+      { name: "Broccoli Crowns", variety: "Loose", cat: "veg", plu: "3082" },
+      { name: "Brussels Sprouts", variety: "Loose", cat: "veg", plu: "4550" },
+      // C
+      { name: "Cabbage, Green", variety: "Head", cat: "veg", plu: "4069" },
+      { name: "Cabbage, Napa", variety: "Chinese", cat: "veg", plu: "4552" },
+      { name: "Cabbage, Red", variety: "Head", cat: "veg", plu: "4554" },
+      { name: "Cantaloupe", variety: "Standard", cat: "fruit", plu: "4050" },
+      { name: "Carrots", variety: "Loose / Bulk", cat: "veg", plu: "4562" },
+      { name: "Carrots, Bunch", variety: "With Tops", cat: "veg", plu: "4094" },
+      { name: "Cauliflower", variety: "White Head", cat: "veg", plu: "4079" },
+      { name: "Celery", variety: "Standard Bunch", cat: "veg", plu: "4070" },
+      { name: "Cherries, Red", variety: "Sweet", cat: "fruit", plu: "4045" },
+      { name: "Chives", variety: "Fresh Bunch", cat: "herb", plu: "4888" },
+      { name: "Cilantro", variety: "Fresh Bunch", cat: "herb", plu: "4889" },
+      { name: "Coconut", variety: "Brown", cat: "fruit", plu: "4260" },
+      { name: "Collard Greens", variety: "Bunch", cat: "veg", plu: "4614" },
+      { name: "Corn, Sweet White", variety: "Ear", cat: "veg", plu: "4077" },
+      { name: "Corn, Sweet Yellow", variety: "Ear", cat: "veg", plu: "4078" },
+      { name: "Cranberries", variety: "Bulk", cat: "fruit", plu: "4242" },
+      { name: "Cucumber, English", variety: "Seedless / Wrapped", cat: "veg", plu: "4593" },
+      { name: "Cucumber, Slicing", variety: "Standard", cat: "veg", plu: "4062" },
+      // D
+      { name: "Dates, Medjool", variety: "Bulk", cat: "fruit", plu: "3040" },
+      { name: "Dill", variety: "Fresh Bunch", cat: "herb", plu: "4891" },
+      { name: "Dragon Fruit", variety: "Pitaya", cat: "fruit", plu: "3040" },
+      // E
+      { name: "Eggplant", variety: "Regular Globe", cat: "veg", plu: "4081" },
+      { name: "Eggplant, Japanese", variety: "Slender", cat: "veg", plu: "4601" },
+      { name: "Endive, Belgian", variety: "White", cat: "veg", plu: "4543" },
+      // F
+      { name: "Fennel", variety: "Anise Bulb", cat: "veg", plu: "4515" },
+      { name: "Figs, Black Mission", variety: "Fresh", cat: "fruit", plu: "4266" },
+      // G
+      { name: "Garlic", variety: "White Bulb", cat: "veg", plu: "4608" },
+      { name: "Ginger Root", variety: "Fresh", cat: "veg", plu: "4612" },
+      { name: "Grapefruit, Ruby Red", variety: "Large", cat: "fruit", plu: "4288" },
+      { name: "Grapes, Black", variety: "Seedless", cat: "fruit", plu: "4056" },
+      { name: "Grapes, Green", variety: "Seedless", cat: "fruit", plu: "4022" },
+      { name: "Grapes, Red", variety: "Seedless", cat: "fruit", plu: "4023" },
+      // H
+      { name: "Honeydew Melon", variety: "Standard", cat: "fruit", plu: "4034" },
+      { name: "Horseradish Root", variety: "Fresh", cat: "veg", plu: "4625" },
+      // J
+      { name: "Jalapeno Pepper", variety: "Hot Green", cat: "veg", plu: "4693" },
+      { name: "Jicama", variety: "Bulk", cat: "veg", plu: "4626" },
+      // K
+      { name: "Kale", variety: "Green Bunch", cat: "veg", plu: "4627" },
+      { name: "Kale, Lacinato", variety: "Dinosaur / Tuscan", cat: "veg", plu: "3156" },
+      { name: "Kiwi", variety: "Green Regular", cat: "fruit", plu: "4030" },
+      { name: "Kohlrabi", variety: "Green", cat: "veg", plu: "4628" },
+      // L
+      { name: "Leeks", variety: "Bunch", cat: "veg", plu: "4629" },
+      { name: "Lemon", variety: "Large", cat: "fruit", plu: "4053" },
+      { name: "Lemon", variety: "Small", cat: "fruit", plu: "4033" },
+      { name: "Lettuce, Green Leaf", variety: "Head", cat: "veg", plu: "4076" },
+      { name: "Lettuce, Iceberg", variety: "Head", cat: "veg", plu: "4061" },
+      { name: "Lettuce, Red Leaf", variety: "Head", cat: "veg", plu: "4075" },
+      { name: "Lettuce, Romaine", variety: "Head", cat: "veg", plu: "4640" },
+      { name: "Lime", variety: "Regular", cat: "fruit", plu: "4048" },
+      // M
+      { name: "Mango", variety: "Red / Tommy Atkins", cat: "fruit", plu: "4959" },
+      { name: "Mango, Ataulfo", variety: "Yellow / Honey", cat: "fruit", plu: "4312" },
+      { name: "Mint", variety: "Fresh Bunch", cat: "herb", plu: "4896" },
+      { name: "Mushrooms, Baby Bella", variety: "Cremini Bulk", cat: "veg", plu: "4648" },
+      { name: "Mushrooms, Portobello", variety: "Caps", cat: "veg", plu: "4650" },
+      { name: "Mushrooms, White", variety: "Button Bulk", cat: "veg", plu: "4085" },
+      // N
+      { name: "Nectarine, White", variety: "Standard", cat: "fruit", plu: "3035" },
+      { name: "Nectarine, Yellow", variety: "Standard", cat: "fruit", plu: "4378" },
+      // O
+      { name: "Okra", variety: "Green", cat: "veg", plu: "4655" },
+      { name: "Onion, Green", variety: "Scallions Bunch", cat: "veg", plu: "4068" },
+      { name: "Onion, Red", variety: "Bulk", cat: "veg", plu: "4082" },
+      { name: "Onion, Sweet", variety: "Vidalia / Walla Walla", cat: "veg", plu: "4166" },
+      { name: "Onion, White", variety: "Bulk", cat: "veg", plu: "4663" },
+      { name: "Onion, Yellow", variety: "Jumbo / Cooking", cat: "veg", plu: "4093" },
+      { name: "Orange, Blood", variety: "Specialty", cat: "fruit", plu: "4381" },
+      { name: "Orange, Navel", variety: "Large", cat: "fruit", plu: "4012" },
+      { name: "Orange, Valencia", variety: "Juice", cat: "fruit", plu: "4388" },
+      { name: "Oregano", variety: "Fresh Bunch", cat: "herb", plu: "4897" },
+      // P
+      { name: "Papaya", variety: "Maradol", cat: "fruit", plu: "3112" },
+      { name: "Parsley, Curly", variety: "Bunch", cat: "herb", plu: "4899" },
+      { name: "Parsley, Italian", variety: "Flat Leaf Bunch", cat: "herb", plu: "4901" },
+      { name: "Parsnip", variety: "Bulk", cat: "veg", plu: "4672" },
+      { name: "Peach, White", variety: "Standard", cat: "fruit", plu: "4401" },
+      { name: "Peach, Yellow", variety: "Standard", cat: "fruit", plu: "4044" },
+      { name: "Pear, Anjou", variety: "Green", cat: "fruit", plu: "4416" },
+      { name: "Pear, Bartlett", variety: "Yellow / Green", cat: "fruit", plu: "4409" },
+      { name: "Pear, Bosc", variety: "Brown", cat: "fruit", plu: "4413" },
+      { name: "Peas, Snap", variety: "Sugar Snap", cat: "veg", plu: "4675" },
+      { name: "Peas, Snow", variety: "Flat", cat: "veg", plu: "4092" },
+      { name: "Pepper, Bell Green", variety: "Large", cat: "veg", plu: "4065" },
+      { name: "Pepper, Bell Orange", variety: "Hot House", cat: "veg", plu: "3121" },
+      { name: "Pepper, Bell Red", variety: "Large", cat: "veg", plu: "4688" },
+      { name: "Pepper, Bell Yellow", variety: "Large", cat: "veg", plu: "4689" },
+      { name: "Pepper, Habanero", variety: "Orange Hot", cat: "veg", plu: "3125" },
+      { name: "Pepper, Poblano", variety: "Pasilla", cat: "veg", plu: "4705" },
+      { name: "Pepper, Serrano", variety: "Hot Green", cat: "veg", plu: "4709" },
+      { name: "Pineapple", variety: "Golden Ripe", cat: "fruit", plu: "4430" },
+      { name: "Plantain", variety: "Green / Yellow", cat: "fruit", plu: "4235" },
+      { name: "Plum, Black", variety: "Large", cat: "fruit", plu: "4040" },
+      { name: "Plum, Red", variety: "Large", cat: "fruit", plu: "4042" },
+      { name: "Pomegranate", variety: "Regular", cat: "fruit", plu: "3127" },
+      { name: "Potato, Red", variety: "Bulk", cat: "veg", plu: "4073" },
+      { name: "Potato, Russet", variety: "Baking Bulk", cat: "veg", plu: "4072" },
+      { name: "Potato, Sweet", variety: "Beauregard / Yam", cat: "veg", plu: "4091" },
+      { name: "Potato, Yukon Gold", variety: "Yellow Bulk", cat: "veg", plu: "4727" },
+      { name: "Pumpkin", variety: "Pie / Sugar", cat: "veg", plu: "3134" },
+      // R
+      { name: "Radicchio", variety: "Head", cat: "veg", plu: "4738" },
+      { name: "Radishes, Red", variety: "Bunch", cat: "veg", plu: "4089" },
+      { name: "Raspberries", variety: "Red 6 oz", cat: "fruit", plu: "4054" },
+      { name: "Rhubarb", variety: "Stalks", cat: "veg", plu: "4745" },
+      { name: "Rosemary", variety: "Fresh Bunch", cat: "herb", plu: "4903" },
+      { name: "Rutabaga", variety: "Waxed", cat: "veg", plu: "4747" },
+      // S
+      { name: "Sage", variety: "Fresh Bunch", cat: "herb", plu: "4904" },
+      { name: "Shallots", variety: "Bulk", cat: "veg", plu: "4662" },
+      { name: "Spinach", variety: "Bunch", cat: "veg", plu: "4090" },
+      { name: "Squash, Acorn", variety: "Winter", cat: "veg", plu: "4750" },
+      { name: "Squash, Butternut", variety: "Winter", cat: "veg", plu: "4759" },
+      { name: "Squash, Spaghetti", variety: "Winter", cat: "veg", plu: "4776" },
+      { name: "Squash, Yellow", variety: "Straightneck", cat: "veg", plu: "4782" },
+      { name: "Strawberries", variety: "1 lb Clamshell", cat: "fruit", plu: "4028" },
+      { name: "Swiss Chard", variety: "Green / Rainbow Bunch", cat: "veg", plu: "4586" },
+      // T
+      { name: "Tangerine / Clementine", variety: "Bulk", cat: "fruit", plu: "4055" },
+      { name: "Thyme", variety: "Fresh Bunch", cat: "herb", plu: "4907" },
+      { name: "Tomatillo", variety: "Husked", cat: "veg", plu: "4801" },
+      { name: "Tomato, Beefsteak", variety: "Large Slicing", cat: "veg", plu: "4799" },
+      { name: "Tomato, Cherry", variety: "Pint", cat: "veg", plu: "4796" },
+      { name: "Tomato, Grape", variety: "Pint", cat: "veg", plu: "3151" },
+      { name: "Tomato, Heirloom", variety: "Mixed Varieties", cat: "veg", plu: "4800" },
+      { name: "Tomato, On The Vine", variety: "Cluster", cat: "veg", plu: "4664" },
+      { name: "Tomato, Roma", variety: "Plum", cat: "veg", plu: "4087" },
+      { name: "Turnip", variety: "Purple Top", cat: "veg", plu: "4811" },
+      // W
+      { name: "Watercress", variety: "Bunch", cat: "herb", plu: "4815" },
+      { name: "Watermelon, Seedless", variety: "Whole", cat: "fruit", plu: "4032" },
+      // Z
+      { name: "Zucchini", variety: "Green Squash", cat: "veg", plu: "4067" }
+    ];
+
+    const GROUPS = {
+      "ALL": () => true,
+      "A-C": (ch) => ch >= "A" && ch <= "C",
+      "D-G": (ch) => ch >= "D" && ch <= "G",
+      "H-L": (ch) => ch >= "H" && ch <= "L",
+      "M-P": (ch) => ch >= "M" && ch <= "P",
+      "Q-S": (ch) => ch >= "Q" && ch <= "S",
+      "T-Z": (ch) => ch >= "T" && ch <= "Z"
+    };
+
+    let state = {
+      search: "",
+      group: "ALL",
+      cat: "all",
+      organic: false,
+      selectedItem: null
+    };
+
+    const listEl = document.getElementById("produceList");
+    const countEl = document.getElementById("countLabel");
+    const searchInput = document.getElementById("searchInput");
+    const clearSearch = document.getElementById("clearSearch");
+    const organicToggle = document.getElementById("organicToggle");
+
+    function getDisplayPlu(basePlu) {
+      return state.organic ? "9" + basePlu : basePlu;
+    }
+
+    function render() {
+      const q = state.search.trim().toLowerCase();
+      clearSearch.classList.toggle("visible", q.length > 0);
+
+      const filtered = PRODUCE_DATA.filter(item => {
+        const firstChar = item.name.charAt(0).toUpperCase();
+        if (!GROUPS[state.group](firstChar)) return false;
+        if (state.cat !== "all" && item.cat !== state.cat) return false;
+        if (q) {
+          const convPlu = item.plu;
+          const orgPlu = "9" + item.plu;
+          const matchText =
+            item.name.toLowerCase().includes(q) ||
+            item.variety.toLowerCase().includes(q) ||
+            convPlu.includes(q) ||
+            orgPlu.includes(q);
+          if (!matchText) return false;
+        }
+        return true;
+      });
+
+      countEl.textContent = `${filtered.length} item${filtered.length === 1 ? "" : "s"}`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <p>No produce matched "${state.search}"</p>
+            <button class="reset-btn" onclick="resetFilters()">Reset Filters</button>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item, idx) => {
+        const plu = getDisplayPlu(item.plu);
+        const tagClass = item.cat === "fruit" ? "tag-fruit" : item.cat === "veg" ? "tag-veg" : "tag-herb";
+        return `
+          <div class="item-card" data-idx="${PRODUCE_DATA.indexOf(item)}">
+            <div class="item-info">
+              <div class="item-name">${item.name}</div>
+              <div class="item-meta">
+                <span class="tag ${tagClass}">${item.cat}</span>
+                <span>${item.variety}</span>
+              </div>
+            </div>
+            <div class="plu-badge ${state.organic ? "organic-mode" : ""}">${plu}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.resetFilters = function() {
+      state.search = "";
+      state.group = "ALL";
+      state.cat = "all";
+      searchInput.value = "";
+      document.querySelectorAll(".letter-tab").forEach(b => b.classList.toggle("active", b.dataset.group === "ALL"));
+      document.querySelectorAll(".cat-pill").forEach(b => b.classList.toggle("active", b.dataset.cat === "all"));
+      render();
+    };
+
+    searchInput.addEventListener("input", (e) => {
+      state.search = e.target.value;
+      if (state.search.trim() !== "" && state.group !== "ALL") {
+        state.group = "ALL";
+        document.querySelectorAll(".letter-tab").forEach(b => b.classList.toggle("active", b.dataset.group === "ALL"));
+      }
+      render();
+    });
+
+    clearSearch.addEventListener("click", () => {
+      state.search = "";
+      searchInput.value = "";
+      searchInput.focus();
+      render();
+    });
+
+    organicToggle.addEventListener("click", () => {
+      state.organic = !state.organic;
+      organicToggle.classList.toggle("active", state.organic);
+      organicToggle.setAttribute("aria-pressed", String(state.organic));
+      render();
+    });
+
+    document.getElementById("letterTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".letter-tab");
+      if (!btn) return;
+      state.group = btn.dataset.group;
+      document.querySelectorAll(".letter-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      render();
+    });
+
+    document.getElementById("catPills").addEventListener("click", (e) => {
+      const btn = e.target.closest(".cat-pill");
+      if (!btn) return;
+      state.cat = btn.dataset.cat;
+      document.querySelectorAll(".cat-pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      render();
+    });
+
+    // Modal handling
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    listEl.addEventListener("click", (e) => {
+      const card = e.target.closest(".item-card");
+      if (!card) return;
+      const item = PRODUCE_DATA[Number(card.dataset.idx)];
+      state.selectedItem = item;
+      document.getElementById("modalCat").textContent = item.cat.toUpperCase();
+      document.getElementById("modalTitle").textContent = item.name;
+      document.getElementById("modalVariety").textContent = item.variety;
+      document.getElementById("modalPluType").textContent = state.organic ? "Organic PLU (+9)" : "Conventional PLU";
+      document.getElementById("modalPluCode").textContent = getDisplayPlu(item.plu);
+      document.getElementById("copyPluBtn").textContent = "Copy PLU";
+      modalBackdrop.classList.add("open");
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      modalBackdrop.classList.remove("open");
+    });
+
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+    });
+
+    document.getElementById("copyPluBtn").addEventListener("click", async () => {
+      if (!state.selectedItem) return;
+      const code = getDisplayPlu(state.selectedItem.plu);
+      try {
+        await navigator.clipboard.writeText(code);
+        document.getElementById("copyPluBtn").textContent = "Copied!";
+      } catch {
+        document.getElementById("copyPluBtn").textContent = code;
+      }
+    });
+
+    // Register Service Worker for Offline Android PWA support
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    // Android Install Prompt
+    let deferredPrompt;
+    const installBanner = document.getElementById("installBanner");
+    const installBtn = document.getElementById("installBtn");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBanner.style.display = "flex";
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.style.display = "none";
+    });
+
+    render();
+  </script>
+</body>
+</html>
