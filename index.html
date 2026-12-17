@@ -464,6 +464,151 @@
       background: #e2e8f0;
       color: #1e293b;
     }
+  
+    .search-box input {
+      width: 100%;
+      padding: 10px 76px 10px 36px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .scan-btn {
+      position: absolute;
+      right: 6px;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border: 1px solid #86efac;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .clear-btn {
+      right: 76px;
+    }
+
+    /* Scanner Modal */
+    .scanner-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+      color: #fff;
+    }
+
+    .scanner-backdrop.open {
+      display: flex;
+    }
+
+    .scanner-box {
+      width: 100%;
+      max-width: 380px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .scanner-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .scanner-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .scanner-close {
+      background: #334155;
+      color: #fff;
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #scannerVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .scan-reticle {
+      position: absolute;
+      inset: 18% 12%;
+      border: 2px solid #4ade80;
+      border-radius: 12px;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .scanner-status {
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      text-align: center;
+      min-height: 44px;
+    }
+
+    .scanner-actions {
+      display: flex;
+      gap: 8px;
+      padding: 0 16px 16px;
+    }
+
+    .scanner-actions button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-torch {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #475569;
+    }
+
+    .btn-manual {
+      background: var(--primary);
+      color: #fff;
+    }
+
   </style>
 </head>
 <body>
@@ -483,6 +628,7 @@
       <span class="search-icon">&#128269;</span>
       <input type="search" id="searchInput" placeholder="Search produce or PLU (e.g. 4011, Gala)..." autocomplete="off" />
       <button class="clear-btn" id="clearSearch" type="button" aria-label="Clear search">&times;</button>
+      <button class="scan-btn" id="openScannerBtn" type="button" aria-label="Scan barcode">&#128247; Scan</button>
     </div>
   </header>
 
@@ -528,6 +674,26 @@
       <div class="modal-actions">
         <button class="btn-copy" id="copyPluBtn" type="button">Copy PLU</button>
         <button class="btn-close" id="closeModalBtn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Barcode / PLU Scanner Modal -->
+  <div class="scanner-backdrop" id="scannerBackdrop" role="dialog" aria-modal="true" aria-label="Barcode Scanner">
+    <div class="scanner-box">
+      <div class="scanner-header">
+        <h2>Scan Barcode or PLU</h2>
+        <button class="scanner-close" id="closeScannerBtn" type="button" aria-label="Close scanner">&times;</button>
+      </div>
+      <div class="video-wrap">
+        <video id="scannerVideo" playsinline muted autoplay></video>
+        <div class="scan-reticle"></div>
+      </div>
+      <div class="scanner-status" id="scannerStatus">Point camera at a produce barcode, UPC, or QR code…</div>
+      <div class="scanner-actions">
+        <button class="btn-torch" id="toggleTorchBtn" type="button" style="display:none;">Flashlight</button>
+        <button class="btn-manual" id="cancelScannerBtn" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -894,6 +1060,136 @@
       await deferredPrompt.userChoice;
       deferredPrompt = null;
       installBanner.style.display = "none";
+    });
+
+
+    // --- Barcode / QR Code Scanner (Native BarcodeDetector API for Android Chrome) ---
+    const openScannerBtn = document.getElementById("openScannerBtn");
+    const scannerBackdrop = document.getElementById("scannerBackdrop");
+    const closeScannerBtn = document.getElementById("closeScannerBtn");
+    const cancelScannerBtn = document.getElementById("cancelScannerBtn");
+    const scannerVideo = document.getElementById("scannerVideo");
+    const scannerStatus = document.getElementById("scannerStatus");
+    const toggleTorchBtn = document.getElementById("toggleTorchBtn");
+
+    let scanStream = null;
+    let scanTimer = null;
+    let torchOn = false;
+    let detector = null;
+
+    function handleScannedValue(raw) {
+      const cleaned = String(raw || "").trim();
+      if (!cleaned) return;
+      if (navigator.vibrate) navigator.vibrate(80);
+      stopScanner();
+
+      // Check for direct 4-digit or 5-digit organic PLU match
+      const exactMatch = PRODUCE_DATA.find(item => item.plu === cleaned || ("9" + item.plu) === cleaned);
+      if (exactMatch) {
+        const isOrganic = cleaned.length === 5 && cleaned.startsWith("9");
+        state.organic = isOrganic;
+        organicToggle.classList.toggle("active", isOrganic);
+        organicToggle.setAttribute("aria-pressed", String(isOrganic));
+        render();
+
+        state.selectedItem = exactMatch;
+        document.getElementById("modalCat").textContent = exactMatch.cat.toUpperCase();
+        document.getElementById("modalTitle").textContent = exactMatch.name;
+        document.getElementById("modalVariety").textContent = exactMatch.variety;
+        document.getElementById("modalPluType").textContent = isOrganic ? "Organic PLU (+9)" : "Conventional PLU";
+        document.getElementById("modalPluCode").textContent = getDisplayPlu(exactMatch.plu);
+        document.getElementById("copyPluBtn").textContent = "Copy PLU";
+        modalBackdrop.classList.add("open");
+        return;
+      }
+
+      // Otherwise populate the search bar with the scanned code
+      state.search = cleaned;
+      state.group = "ALL";
+      state.cat = "all";
+      searchInput.value = cleaned;
+      document.querySelectorAll(".letter-tab").forEach(b => b.classList.toggle("active", b.dataset.group === "ALL"));
+      document.querySelectorAll(".cat-pill").forEach(b => b.classList.toggle("active", b.dataset.cat === "all"));
+      render();
+    }
+
+    async function startScanner() {
+      scannerBackdrop.classList.add("open");
+      scannerStatus.textContent = "Starting camera…";
+      toggleTorchBtn.style.display = "none";
+      torchOn = false;
+
+      if (!("mediaDevices" in navigator && navigator.mediaDevices.getUserMedia)) {
+        scannerStatus.textContent = "Camera access is unavailable on this browser/device.";
+        return;
+      }
+
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        scannerVideo.srcObject = scanStream;
+        await scannerVideo.play();
+
+        const track = scanStream.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) {
+          toggleTorchBtn.style.display = "inline-block";
+        }
+
+        if ("BarcodeDetector" in window) {
+          if (!detector) {
+            detector = new BarcodeDetector({
+              formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code", "itf"]
+            });
+          }
+          scannerStatus.textContent = "Point camera at a barcode, UPC, or QR code…";
+          scanTimer = setInterval(async () => {
+            if (!scanStream || scannerVideo.readyState < 2) return;
+            try {
+              const codes = await detector.detect(scannerVideo);
+              if (codes && codes.length > 0) {
+                handleScannedValue(codes[0].rawValue);
+              }
+            } catch (_) {}
+          }, 220);
+        } else {
+          scannerStatus.textContent = "Live BarcodeDetector is not supported in this browser. Try Chrome on Android.";
+        }
+      } catch (err) {
+        scannerStatus.textContent = "Camera permission denied or unavailable. Please allow camera access in Android settings.";
+      }
+    }
+
+    function stopScanner() {
+      if (scanTimer) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+      }
+      if (scanStream) {
+        scanStream.getTracks().forEach(t => t.stop());
+        scanStream = null;
+      }
+      scannerVideo.srcObject = null;
+      scannerBackdrop.classList.remove("open");
+    }
+
+    openScannerBtn.addEventListener("click", startScanner);
+    closeScannerBtn.addEventListener("click", stopScanner);
+    cancelScannerBtn.addEventListener("click", stopScanner);
+    scannerBackdrop.addEventListener("click", (e) => {
+      if (e.target === scannerBackdrop) stopScanner();
+    });
+
+    toggleTorchBtn.addEventListener("click", async () => {
+      if (!scanStream) return;
+      const track = scanStream.getVideoTracks()[0];
+      torchOn = !torchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        toggleTorchBtn.textContent = torchOn ? "Flashlight Off" : "Flashlight";
+      } catch (_) {}
     });
 
     render();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'produce-plu-v1';
+const CACHE_NAME = 'produce-plu-v2';
 const ASSETS = [
   './',
   './index.html',
