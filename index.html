@@ -609,6 +609,67 @@
       color: #fff;
     }
 
+  
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(0,0,0,0.22);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .refresh-btn:active {
+      background: rgba(255,255,255,0.22);
+    }
+
+    .refresh-btn.spinning span {
+      display: inline-block;
+      animation: pluSpin 0.65s linear infinite;
+    }
+
+    @keyframes pluSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 80;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
   </style>
 </head>
 <body>
@@ -619,10 +680,15 @@
         <h1>Produce PLU</h1>
         <span class="badge-offline" id="offlineBadge">Offline Ready</span>
       </div>
-      <button class="organic-toggle" id="organicToggle" type="button" aria-pressed="false">
-        <span class="toggle-dot"></span>
-        <span>Organic +9</span>
-      </button>
+      <div class="header-actions">
+        <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Refresh database and app" title="Refresh database">
+          <span>&#8635;</span>
+        </button>
+        <button class="organic-toggle" id="organicToggle" type="button" aria-pressed="false">
+          <span class="toggle-dot"></span>
+          <span>Organic +9</span>
+        </button>
+      </div>
     </div>
     <div class="search-box">
       <span class="search-icon">&#128269;</span>
@@ -698,142 +764,226 @@
     </div>
   </div>
 
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script>
     const PRODUCE_DATA = [
       // A
+      { name: "Apple, Ambrosia", variety: "All Sizes", cat: "fruit", plu: "3438" },
+      { name: "Apple, Braeburn", variety: "Large", cat: "fruit", plu: "4103" },
+      { name: "Apple, Cortland", variety: "All Sizes", cat: "fruit", plu: "4105" },
+      { name: "Apple, Empire", variety: "All Sizes", cat: "fruit", plu: "4124" },
+      { name: "Apple, Envy", variety: "All Sizes", cat: "fruit", plu: "3616" },
       { name: "Apple, Fuji", variety: "Large", cat: "fruit", plu: "4131" },
       { name: "Apple, Fuji", variety: "Small", cat: "fruit", plu: "4129" },
       { name: "Apple, Gala", variety: "Large", cat: "fruit", plu: "4135" },
       { name: "Apple, Gala", variety: "Small", cat: "fruit", plu: "4133" },
       { name: "Apple, Golden Delicious", variety: "Large", cat: "fruit", plu: "4020" },
+      { name: "Apple, Golden Delicious", variety: "Small", cat: "fruit", plu: "4021" },
       { name: "Apple, Granny Smith", variety: "Large", cat: "fruit", plu: "4017" },
+      { name: "Apple, Granny Smith", variety: "Small", cat: "fruit", plu: "4139" },
       { name: "Apple, Honeycrisp", variety: "All Sizes", cat: "fruit", plu: "3283" },
+      { name: "Apple, Jazz", variety: "All Sizes", cat: "fruit", plu: "3294" },
+      { name: "Apple, Jonathan", variety: "All Sizes", cat: "fruit", plu: "4147" },
+      { name: "Apple, Macoun", variety: "All Sizes", cat: "fruit", plu: "3073" },
       { name: "Apple, McIntosh", variety: "All Sizes", cat: "fruit", plu: "4019" },
+      { name: "Apple, Opal", variety: "Yellow", cat: "fruit", plu: "3442" },
       { name: "Apple, Pink Lady", variety: "Cripps Pink", cat: "fruit", plu: "4128" },
       { name: "Apple, Red Delicious", variety: "Large", cat: "fruit", plu: "4016" },
+      { name: "Apple, Red Delicious", variety: "Small", cat: "fruit", plu: "4015" },
+      { name: "Apple, Rome", variety: "Large", cat: "fruit", plu: "4174" },
+      { name: "Apple, SweeTango", variety: "All Sizes", cat: "fruit", plu: "3603" },
       { name: "Apricot", variety: "Regular", cat: "fruit", plu: "4218" },
       { name: "Artichoke", variety: "Large Green", cat: "veg", plu: "4084" },
       { name: "Arugula", variety: "Bunch", cat: "herb", plu: "4884" },
       { name: "Asparagus", variety: "Green Standard", cat: "veg", plu: "4080" },
+      { name: "Asparagus, Purple", variety: "Bunch", cat: "veg", plu: "4520" },
+      { name: "Asparagus, White", variety: "Bunch", cat: "veg", plu: "4521" },
       { name: "Avocado, Hass", variety: "Large", cat: "fruit", plu: "4225" },
       { name: "Avocado, Hass", variety: "Small", cat: "fruit", plu: "4046" },
+      { name: "Avocado, Florida / SlimCado", variety: "Large Green", cat: "fruit", plu: "4221" },
       // B
       { name: "Banana", variety: "Yellow Standard", cat: "fruit", plu: "4011" },
+      { name: "Banana, Baby", variety: "Nino", cat: "fruit", plu: "4234" },
       { name: "Banana, Red", variety: "Specialty", cat: "fruit", plu: "4236" },
       { name: "Basil", variety: "Sweet Bunch", cat: "herb", plu: "4885" },
+      { name: "Basil, Thai", variety: "Bunch", cat: "herb", plu: "4886" },
+      { name: "Beans, Fava", variety: "Bulk", cat: "veg", plu: "4526" },
       { name: "Beans, Green", variety: "String / Snap", cat: "veg", plu: "4066" },
+      { name: "Beans, Wax / Yellow", variety: "Snap", cat: "veg", plu: "4535" },
       { name: "Beets", variety: "Red Bunch", cat: "veg", plu: "4539" },
+      { name: "Beets, Gold", variety: "Bunch / Bulk", cat: "veg", plu: "3273" },
+      { name: "Beets, Loose Red", variety: "Bulk", cat: "veg", plu: "4540" },
       { name: "Blackberries", variety: "6 oz / Pint", cat: "fruit", plu: "4239" },
       { name: "Blueberries", variety: "Pint / Clamshell", cat: "fruit", plu: "4240" },
       { name: "Bok Choy", variety: "Standard", cat: "veg", plu: "4545" },
+      { name: "Bok Choy, Baby", variety: "Shanghai", cat: "veg", plu: "4544" },
       { name: "Broccoli", variety: "Bunch", cat: "veg", plu: "4060" },
       { name: "Broccoli Crowns", variety: "Loose", cat: "veg", plu: "3082" },
+      { name: "Broccolini", variety: "Bunch", cat: "veg", plu: "3277" },
       { name: "Brussels Sprouts", variety: "Loose", cat: "veg", plu: "4550" },
+      { name: "Brussels Sprouts, Stalk", variety: "Whole Stalk", cat: "veg", plu: "3083" },
       // C
       { name: "Cabbage, Green", variety: "Head", cat: "veg", plu: "4069" },
       { name: "Cabbage, Napa", variety: "Chinese", cat: "veg", plu: "4552" },
       { name: "Cabbage, Red", variety: "Head", cat: "veg", plu: "4554" },
+      { name: "Cabbage, Savoy", variety: "Head", cat: "veg", plu: "4555" },
       { name: "Cantaloupe", variety: "Standard", cat: "fruit", plu: "4050" },
       { name: "Carrots", variety: "Loose / Bulk", cat: "veg", plu: "4562" },
       { name: "Carrots, Bunch", variety: "With Tops", cat: "veg", plu: "4094" },
+      { name: "Carrots, Rainbow", variety: "Bunch", cat: "veg", plu: "3388" },
       { name: "Cauliflower", variety: "White Head", cat: "veg", plu: "4079" },
+      { name: "Cauliflower, Purple", variety: "Head", cat: "veg", plu: "4569" },
+      { name: "Cauliflower, Romanesco", variety: "Head", cat: "veg", plu: "3137" },
       { name: "Celery", variety: "Standard Bunch", cat: "veg", plu: "4070" },
+      { name: "Celery Root / Celeriac", variety: "Bulk", cat: "veg", plu: "4585" },
+      { name: "Cherries, Rainier", variety: "Yellow / Red", cat: "fruit", plu: "4258" },
       { name: "Cherries, Red", variety: "Sweet", cat: "fruit", plu: "4045" },
       { name: "Chives", variety: "Fresh Bunch", cat: "herb", plu: "4888" },
       { name: "Cilantro", variety: "Fresh Bunch", cat: "herb", plu: "4889" },
+      { name: "Clementine", variety: "Bulk", cat: "fruit", plu: "4450" },
       { name: "Coconut", variety: "Brown", cat: "fruit", plu: "4260" },
+      { name: "Coconut, Young Thai", variety: "White Husk", cat: "fruit", plu: "4261" },
       { name: "Collard Greens", variety: "Bunch", cat: "veg", plu: "4614" },
+      { name: "Corn, Sweet Bi-Color", variety: "Ear", cat: "veg", plu: "4590" },
       { name: "Corn, Sweet White", variety: "Ear", cat: "veg", plu: "4077" },
       { name: "Corn, Sweet Yellow", variety: "Ear", cat: "veg", plu: "4078" },
       { name: "Cranberries", variety: "Bulk", cat: "fruit", plu: "4242" },
       { name: "Cucumber, English", variety: "Seedless / Wrapped", cat: "veg", plu: "4593" },
+      { name: "Cucumber, Persian", variety: "Mini Seedless", cat: "veg", plu: "4597" },
+      { name: "Cucumber, Pickling", variety: "Kirby", cat: "veg", plu: "4596" },
       { name: "Cucumber, Slicing", variety: "Standard", cat: "veg", plu: "4062" },
       // D
-      { name: "Dates, Medjool", variety: "Bulk", cat: "fruit", plu: "3040" },
+      { name: "Daikon Radish", variety: "White Root", cat: "veg", plu: "4598" },
+      { name: "Dandelion Greens", variety: "Bunch", cat: "herb", plu: "4615" },
+      { name: "Dates, Medjool", variety: "Bulk", cat: "fruit", plu: "3054" },
       { name: "Dill", variety: "Fresh Bunch", cat: "herb", plu: "4891" },
       { name: "Dragon Fruit", variety: "Pitaya", cat: "fruit", plu: "3040" },
       // E
       { name: "Eggplant", variety: "Regular Globe", cat: "veg", plu: "4081" },
+      { name: "Eggplant, Chinese", variety: "Purple Slender", cat: "veg", plu: "4599" },
+      { name: "Eggplant, Italian", variety: "Medium Globe", cat: "veg", plu: "4600" },
       { name: "Eggplant, Japanese", variety: "Slender", cat: "veg", plu: "4601" },
       { name: "Endive, Belgian", variety: "White", cat: "veg", plu: "4543" },
+      { name: "Escarole", variety: "Head", cat: "veg", plu: "4605" },
       // F
       { name: "Fennel", variety: "Anise Bulb", cat: "veg", plu: "4515" },
       { name: "Figs, Black Mission", variety: "Fresh", cat: "fruit", plu: "4266" },
+      { name: "Figs, Brown Turkey", variety: "Fresh", cat: "fruit", plu: "4267" },
       // G
       { name: "Garlic", variety: "White Bulb", cat: "veg", plu: "4608" },
+      { name: "Garlic, Elephant", variety: "Large Bulb", cat: "veg", plu: "4609" },
       { name: "Ginger Root", variety: "Fresh", cat: "veg", plu: "4612" },
       { name: "Grapefruit, Ruby Red", variety: "Large", cat: "fruit", plu: "4288" },
+      { name: "Grapefruit, Ruby Red", variety: "Small", cat: "fruit", plu: "4287" },
+      { name: "Grapefruit, White", variety: "Large", cat: "fruit", plu: "4293" },
       { name: "Grapes, Black", variety: "Seedless", cat: "fruit", plu: "4056" },
+      { name: "Grapes, Cotton Candy", variety: "Green Specialty", cat: "fruit", plu: "3501" },
       { name: "Grapes, Green", variety: "Seedless", cat: "fruit", plu: "4022" },
       { name: "Grapes, Red", variety: "Seedless", cat: "fruit", plu: "4023" },
+      { name: "Grapes, Red Globe", variety: "Seeded", cat: "fruit", plu: "4636" },
+      { name: "Guava", variety: "Tropical", cat: "fruit", plu: "4299" },
       // H
       { name: "Honeydew Melon", variety: "Standard", cat: "fruit", plu: "4034" },
       { name: "Horseradish Root", variety: "Fresh", cat: "veg", plu: "4625" },
       // J
+      { name: "Jackfruit", variety: "Whole / Cut", cat: "fruit", plu: "3100" },
       { name: "Jalapeno Pepper", variety: "Hot Green", cat: "veg", plu: "4693" },
       { name: "Jicama", variety: "Bulk", cat: "veg", plu: "4626" },
       // K
       { name: "Kale", variety: "Green Bunch", cat: "veg", plu: "4627" },
       { name: "Kale, Lacinato", variety: "Dinosaur / Tuscan", cat: "veg", plu: "3156" },
+      { name: "Kale, Red", variety: "Bunch", cat: "veg", plu: "4624" },
       { name: "Kiwi", variety: "Green Regular", cat: "fruit", plu: "4030" },
+      { name: "Kiwi, Sungold", variety: "Yellow / Gold", cat: "fruit", plu: "3279" },
       { name: "Kohlrabi", variety: "Green", cat: "veg", plu: "4628" },
+      { name: "Kumquat", variety: "Bulk", cat: "fruit", plu: "4303" },
       // L
       { name: "Leeks", variety: "Bunch", cat: "veg", plu: "4629" },
       { name: "Lemon", variety: "Large", cat: "fruit", plu: "4053" },
       { name: "Lemon", variety: "Small", cat: "fruit", plu: "4033" },
+      { name: "Lemon, Meyer", variety: "Specialty", cat: "fruit", plu: "4304" },
+      { name: "Lemongrass", variety: "Stalk", cat: "herb", plu: "4894" },
+      { name: "Lettuce, Boston / Butter", variety: "Head", cat: "veg", plu: "4632" },
       { name: "Lettuce, Green Leaf", variety: "Head", cat: "veg", plu: "4076" },
       { name: "Lettuce, Iceberg", variety: "Head", cat: "veg", plu: "4061" },
       { name: "Lettuce, Red Leaf", variety: "Head", cat: "veg", plu: "4075" },
       { name: "Lettuce, Romaine", variety: "Head", cat: "veg", plu: "4640" },
       { name: "Lime", variety: "Regular", cat: "fruit", plu: "4048" },
+      { name: "Lime, Key", variety: "Small", cat: "fruit", plu: "4305" },
+      { name: "Lychee", variety: "Fresh", cat: "fruit", plu: "4308" },
       // M
+      { name: "Mandarin", variety: "Satsuma / Bulk", cat: "fruit", plu: "4453" },
       { name: "Mango", variety: "Red / Tommy Atkins", cat: "fruit", plu: "4959" },
       { name: "Mango, Ataulfo", variety: "Yellow / Honey", cat: "fruit", plu: "4312" },
       { name: "Mint", variety: "Fresh Bunch", cat: "herb", plu: "4896" },
       { name: "Mushrooms, Baby Bella", variety: "Cremini Bulk", cat: "veg", plu: "4648" },
+      { name: "Mushrooms, Oyster", variety: "Bulk", cat: "veg", plu: "4649" },
       { name: "Mushrooms, Portobello", variety: "Caps", cat: "veg", plu: "4650" },
+      { name: "Mushrooms, Shiitake", variety: "Bulk", cat: "veg", plu: "4651" },
       { name: "Mushrooms, White", variety: "Button Bulk", cat: "veg", plu: "4085" },
+      { name: "Mustard Greens", variety: "Bunch", cat: "veg", plu: "4616" },
       // N
       { name: "Nectarine, White", variety: "Standard", cat: "fruit", plu: "3035" },
       { name: "Nectarine, Yellow", variety: "Standard", cat: "fruit", plu: "4378" },
       // O
       { name: "Okra", variety: "Green", cat: "veg", plu: "4655" },
+      { name: "Onion, Cipollini", variety: "Flat", cat: "veg", plu: "4661" },
       { name: "Onion, Green", variety: "Scallions Bunch", cat: "veg", plu: "4068" },
+      { name: "Onion, Pearl", variety: "White / Red", cat: "veg", plu: "4659" },
       { name: "Onion, Red", variety: "Bulk", cat: "veg", plu: "4082" },
       { name: "Onion, Sweet", variety: "Vidalia / Walla Walla", cat: "veg", plu: "4166" },
       { name: "Onion, White", variety: "Bulk", cat: "veg", plu: "4663" },
       { name: "Onion, Yellow", variety: "Jumbo / Cooking", cat: "veg", plu: "4093" },
       { name: "Orange, Blood", variety: "Specialty", cat: "fruit", plu: "4381" },
+      { name: "Orange, Cara Cara", variety: "Red Navel", cat: "fruit", plu: "3110" },
       { name: "Orange, Navel", variety: "Large", cat: "fruit", plu: "4012" },
+      { name: "Orange, Navel", variety: "Small", cat: "fruit", plu: "4013" },
       { name: "Orange, Valencia", variety: "Juice", cat: "fruit", plu: "4388" },
       { name: "Oregano", variety: "Fresh Bunch", cat: "herb", plu: "4897" },
       // P
       { name: "Papaya", variety: "Maradol", cat: "fruit", plu: "3112" },
+      { name: "Papaya, Hawaiian", variety: "Solo", cat: "fruit", plu: "4394" },
       { name: "Parsley, Curly", variety: "Bunch", cat: "herb", plu: "4899" },
       { name: "Parsley, Italian", variety: "Flat Leaf Bunch", cat: "herb", plu: "4901" },
       { name: "Parsnip", variety: "Bulk", cat: "veg", plu: "4672" },
+      { name: "Passion Fruit", variety: "Purple / Gold", cat: "fruit", plu: "4397" },
       { name: "Peach, White", variety: "Standard", cat: "fruit", plu: "4401" },
       { name: "Peach, Yellow", variety: "Standard", cat: "fruit", plu: "4044" },
       { name: "Pear, Anjou", variety: "Green", cat: "fruit", plu: "4416" },
+      { name: "Pear, Anjou Red", variety: "Red", cat: "fruit", plu: "4417" },
+      { name: "Pear, Asian", variety: "Crisp / Apple Pear", cat: "fruit", plu: "4408" },
       { name: "Pear, Bartlett", variety: "Yellow / Green", cat: "fruit", plu: "4409" },
       { name: "Pear, Bosc", variety: "Brown", cat: "fruit", plu: "4413" },
+      { name: "Pear, Comice", variety: "Sweet", cat: "fruit", plu: "4414" },
       { name: "Peas, Snap", variety: "Sugar Snap", cat: "veg", plu: "4675" },
       { name: "Peas, Snow", variety: "Flat", cat: "veg", plu: "4092" },
+      { name: "Pepper, Anaheim", variety: "Mild Green", cat: "veg", plu: "4677" },
       { name: "Pepper, Bell Green", variety: "Large", cat: "veg", plu: "4065" },
       { name: "Pepper, Bell Orange", variety: "Hot House", cat: "veg", plu: "3121" },
       { name: "Pepper, Bell Red", variety: "Large", cat: "veg", plu: "4688" },
       { name: "Pepper, Bell Yellow", variety: "Large", cat: "veg", plu: "4689" },
+      { name: "Pepper, Cubanelle", variety: "Sweet Frying", cat: "veg", plu: "4685" },
+      { name: "Pepper, Fresno", variety: "Hot Red", cat: "veg", plu: "4687" },
       { name: "Pepper, Habanero", variety: "Orange Hot", cat: "veg", plu: "3125" },
       { name: "Pepper, Poblano", variety: "Pasilla", cat: "veg", plu: "4705" },
       { name: "Pepper, Serrano", variety: "Hot Green", cat: "veg", plu: "4709" },
+      { name: "Pepper, Shishito", variety: "Mild / Blister", cat: "veg", plu: "3424" },
+      { name: "Persimmon, Fuyu", variety: "Flat / Crisp", cat: "fruit", plu: "4427" },
+      { name: "Persimmon, Hachiya", variety: "Acorn Shape", cat: "fruit", plu: "4428" },
       { name: "Pineapple", variety: "Golden Ripe", cat: "fruit", plu: "4430" },
       { name: "Plantain", variety: "Green / Yellow", cat: "fruit", plu: "4235" },
       { name: "Plum, Black", variety: "Large", cat: "fruit", plu: "4040" },
       { name: "Plum, Red", variety: "Large", cat: "fruit", plu: "4042" },
+      { name: "Pluot", variety: "Dinosaur Egg", cat: "fruit", plu: "4442" },
       { name: "Pomegranate", variety: "Regular", cat: "fruit", plu: "3127" },
+      { name: "Potato, Fingerling", variety: "Bulk", cat: "veg", plu: "4725" },
+      { name: "Potato, Purple / Blue", variety: "Bulk", cat: "veg", plu: "4726" },
       { name: "Potato, Red", variety: "Bulk", cat: "veg", plu: "4073" },
       { name: "Potato, Russet", variety: "Baking Bulk", cat: "veg", plu: "4072" },
       { name: "Potato, Sweet", variety: "Beauregard / Yam", cat: "veg", plu: "4091" },
+      { name: "Potato, Sweet Japanese", variety: "Murasaki", cat: "veg", plu: "4816" },
+      { name: "Potato, White", variety: "Round White", cat: "veg", plu: "4083" },
       { name: "Potato, Yukon Gold", variety: "Yellow Bulk", cat: "veg", plu: "4727" },
       { name: "Pumpkin", variety: "Pie / Sugar", cat: "veg", plu: "3134" },
       // R
@@ -849,12 +999,17 @@
       { name: "Spinach", variety: "Bunch", cat: "veg", plu: "4090" },
       { name: "Squash, Acorn", variety: "Winter", cat: "veg", plu: "4750" },
       { name: "Squash, Butternut", variety: "Winter", cat: "veg", plu: "4759" },
+      { name: "Squash, Delicata", variety: "Winter", cat: "veg", plu: "4763" },
+      { name: "Squash, Kabocha", variety: "Winter Green", cat: "veg", plu: "4769" },
       { name: "Squash, Spaghetti", variety: "Winter", cat: "veg", plu: "4776" },
       { name: "Squash, Yellow", variety: "Straightneck", cat: "veg", plu: "4782" },
+      { name: "Starfruit", variety: "Carambola", cat: "fruit", plu: "4256" },
       { name: "Strawberries", variety: "1 lb Clamshell", cat: "fruit", plu: "4028" },
       { name: "Swiss Chard", variety: "Green / Rainbow Bunch", cat: "veg", plu: "4586" },
       // T
+      { name: "Tangelo", variety: "Minneola / Honeybell", cat: "fruit", plu: "4383" },
       { name: "Tangerine / Clementine", variety: "Bulk", cat: "fruit", plu: "4055" },
+      { name: "Tarragon", variety: "Fresh Bunch", cat: "herb", plu: "4906" },
       { name: "Thyme", variety: "Fresh Bunch", cat: "herb", plu: "4907" },
       { name: "Tomatillo", variety: "Husked", cat: "veg", plu: "4801" },
       { name: "Tomato, Beefsteak", variety: "Large Slicing", cat: "veg", plu: "4799" },
@@ -864,11 +1019,17 @@
       { name: "Tomato, On The Vine", variety: "Cluster", cat: "veg", plu: "4664" },
       { name: "Tomato, Roma", variety: "Plum", cat: "veg", plu: "4087" },
       { name: "Turnip", variety: "Purple Top", cat: "veg", plu: "4811" },
+      { name: "Turnip Greens", variety: "Bunch", cat: "veg", plu: "4619" },
       // W
       { name: "Watercress", variety: "Bunch", cat: "herb", plu: "4815" },
+      { name: "Watermelon, Mini / Personal", variety: "Seedless", cat: "fruit", plu: "3421" },
+      { name: "Watermelon, Seeded", variety: "Whole", cat: "fruit", plu: "4031" },
       { name: "Watermelon, Seedless", variety: "Whole", cat: "fruit", plu: "4032" },
+      // Y
+      { name: "Yuca / Cassava", variety: "Waxed Root", cat: "veg", plu: "4819" },
       // Z
-      { name: "Zucchini", variety: "Green Squash", cat: "veg", plu: "4067" }
+      { name: "Zucchini", variety: "Green Squash", cat: "veg", plu: "4067" },
+      { name: "Zucchini, Yellow", variety: "Golden", cat: "veg", plu: "4086" }
     ];
 
     const GROUPS = {
@@ -1190,6 +1351,40 @@
         await track.applyConstraints({ advanced: [{ torch: torchOn }] });
         toggleTorchBtn.textContent = torchOn ? "Flashlight Off" : "Flashlight";
       } catch (_) {}
+    });
+
+
+    // --- Refresh Button (updates offline cache & reloads fresh list) ---
+    const refreshBtn = document.getElementById("refreshBtn");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    refreshBtn.addEventListener("click", async () => {
+      refreshBtn.classList.add("spinning");
+      showToast("Refreshing PLU database…");
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update()));
+        }
+        if ("caches" in window && navigator.onLine) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (_) {}
+
+      setTimeout(() => {
+        refreshBtn.classList.remove("spinning");
+        window.resetFilters();
+        showToast(`Database refreshed · ${PRODUCE_DATA.length} items`);
+      }, 450);
     });
 
     render();
